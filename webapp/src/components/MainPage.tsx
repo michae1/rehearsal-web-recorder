@@ -500,9 +500,9 @@ export function MainPage() {
               gap: 1,
             }}
           >
-            <Typography fontWeight={600}>Немає записів</Typography>
+            <Typography fontWeight={600}>No records</Typography>
             <Typography variant="body2" color="text.secondary">
-              Натисніть кнопку нижче, щоб записати
+              Press the button below to record
             </Typography>
           </Box>
         )}
