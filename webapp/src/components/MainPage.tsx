@@ -586,7 +586,7 @@ export function MainPage() {
                         disabled={deletingId === rec.id}
                         startIcon={<DeleteIcon />}
                       >
-                        {deletingId === rec.id ? "Видалення…" : "Підтвердити"}
+                        {deletingId === rec.id ? "Delete…" : "Confirm"}
                       </Button>
                       <Button
                         size="small"

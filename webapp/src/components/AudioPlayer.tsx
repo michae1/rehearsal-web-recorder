@@ -28,11 +28,14 @@ export function AudioPlayer({ src, label, onError }: AudioPlayerProps) {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
-    // Reset state when src changes
-    setStatus("idle");
-    setCurrentTime(0);
-    setDuration(0);
-    setErrorMsg(null);
+    // Reset state when src changes; defer to next tick to avoid cascade warnings
+    const id = setTimeout(() => {
+      setStatus("idle");
+      setCurrentTime(0);
+      setDuration(0);
+      setErrorMsg(null);
+    }, 0);
+    return () => clearTimeout(id);
   }, [src]);
 
   const handleLoadedMetadata = useCallback(() => {
