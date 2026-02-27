@@ -181,12 +181,14 @@ export function useSoundActivation({
   }, [cleanup]);
 
   useEffect(() => {
-    if (enabled) {
-      startMonitoring();
-    } else {
-      stopMonitoring();
+    if (!enabled) {
+      // nothing to start; cleanup from previous run will have executed
+      return;
     }
-    return () => stopMonitoring();
+    startMonitoring();
+    return () => {
+      stopMonitoring();
+    };
   }, [enabled, startMonitoring, stopMonitoring]);
 
   // Pause/resume on tab visibility change (saves battery on mobile)

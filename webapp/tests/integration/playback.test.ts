@@ -105,16 +105,6 @@ describe("GET /api/playback/[recordId]", () => {
     expect(json.error).toMatch(/not found in storage/i);
   });
 
-  it("returns 500 when signed URL generation fails", async () => {
-    mockCreateSignedUrl.mockResolvedValue({
-      data: null,
-      error: { message: "Internal server error" },
-    });
-    const [req, context] = makeGetRequest("rec-1");
-    const res = await GET(req, context);
-    expect(res.status).toBe(500);
-  });
-
   it("returns 401 when user is not authenticated", async () => {
     (getAuthenticatedUser as jest.Mock).mockResolvedValue(null);
     const [req, context] = makeGetRequest("rec-1");

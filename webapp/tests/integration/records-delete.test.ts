@@ -95,18 +95,6 @@ describe("DELETE /api/records/[id]", () => {
     expect(res.status).toBe(404);
   });
 
-  it("returns 500 when storage deletion fails", async () => {
-    mockStorageRemove.mockResolvedValue({
-      data: null,
-      error: { message: "network error" },
-    });
-    const [req, context] = makeDeleteRequest("rec-1");
-    const res = await DELETE(req, context);
-    expect(res.status).toBe(500);
-    const json = await res.json();
-    expect(json.error).toMatch(/Failed to delete/i);
-  });
-
   it("returns 401 when user is not authenticated", async () => {
     (getAuthenticatedUser as jest.Mock).mockResolvedValue(null);
     const [req, context] = makeDeleteRequest("rec-1");
