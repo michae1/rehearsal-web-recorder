@@ -1,2 +1,4 @@
 .env*
 webapp/node_modules
+webapp/public/recordings
+.playwright-mcp
