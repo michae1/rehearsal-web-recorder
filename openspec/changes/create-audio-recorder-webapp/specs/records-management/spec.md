@@ -37,6 +37,29 @@ The system SHALL provide date range filters (from date, to date) that filter dis
 
 The system SHALL allow users to delete individual recordings by clicking a delete button. Deleting SHALL remove both the metadata from database and the audio file from storage. System SHALL ask for confirmation before deletion.
 
+### Requirement: User can download individual recordings
+
+The system SHALL display a download button for each recording. When clicked the system SHALL generate a time‑limited signed URL and initiate a file download in the user's browser. The signed URL SHALL expire after one hour to prevent unauthorized access.
+
+#### Scenario: User clicks download button
+
+- **WHEN** user clicks the download button for a recording
+- **THEN** the browser starts downloading the corresponding WAV file using a signed URL returned by the API
+
+#### Scenario: Download URL expires after one hour
+
+- **WHEN** the signed URL is used more than one hour after generation
+- **THEN** the download fails with an error message like "This recording link has expired. Please reload the page."
+
+### Requirement: Play icon triggers immediate playback
+
+The play/stop icon shown next to each recording SHALL not merely expand a hidden player but start playback of the audio automatically. Expansion of the row may still occur, but users must hear the audio as soon as they tap the icon.
+
+#### Scenario: Tap play icon
+
+- **WHEN** user taps the play icon on a recording row
+- **THEN** the audio begins playing immediately (row may expand to show controls)
+
 #### Scenario: User confirms deletion of a recording
 
 - **WHEN** user clicks delete button on a recording and confirms deletion

@@ -22,6 +22,7 @@ import FiberManualRecordIcon from "@mui/icons-material/FiberManualRecord";
 import StopIcon from "@mui/icons-material/Stop";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import DeleteIcon from "@mui/icons-material/Delete";
+import DownloadIcon from "@mui/icons-material/Download";
 import LogoutIcon from "@mui/icons-material/Logout";
 import GraphicEqIcon from "@mui/icons-material/GraphicEq";
 import { useRouter } from "next/navigation";
@@ -118,6 +119,7 @@ export function MainPage() {
   );
 
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const [saving, setSaving] = useState(false);
@@ -248,6 +250,20 @@ export function MainPage() {
       setExpandedId(null);
     } finally {
       setLoadingPlaybackId(null);
+    }
+  }
+
+  async function handleDownload(id: string) {
+    setDownloadingId(id);
+    try {
+      const res = await fetch(`/api/download/${id}`);
+      if (!res.ok) throw new Error();
+      const data = (await res.json()) as { signedUrl: string };
+      window.open(data.signedUrl, "_blank");
+    } catch (e) {
+      console.error("download failed", e);
+    } finally {
+      setDownloadingId(null);
     }
   }
 
@@ -562,6 +578,7 @@ export function MainPage() {
                       component="audio"
                       src={expandedUrl}
                       controls
+                      autoPlay
                       sx={{ width: "100%" }}
                     />
                   ) : loadingPlaybackId === rec.id ? (
@@ -576,38 +593,51 @@ export function MainPage() {
                     </Box>
                   ) : null}
 
-                  {confirmDeleteId === rec.id ? (
-                    <Box sx={{ display: "flex", gap: 2, alignItems: "center" }}>
+                  <Box sx={{ display: "flex", gap: 2, alignItems: "center" }}>
+                    {confirmDeleteId === rec.id ? (
+                      <>
+                        <Button
+                          size="small"
+                          color="error"
+                          variant="contained"
+                          onClick={() => void handleDelete(rec.id)}
+                          disabled={deletingId === rec.id}
+                          startIcon={<DeleteIcon />}
+                        >
+                          {deletingId === rec.id ? "Delete…" : "Confirm"}
+                        </Button>
+                        <Button
+                          size="small"
+                          color="inherit"
+                          sx={{ color: "text.secondary" }}
+                          onClick={() => setConfirmDeleteId(null)}
+                        >
+                          Cancel
+                        </Button>
+                      </>
+                    ) : (
                       <Button
                         size="small"
                         color="error"
-                        variant="contained"
-                        onClick={() => void handleDelete(rec.id)}
-                        disabled={deletingId === rec.id}
                         startIcon={<DeleteIcon />}
+                        onClick={() => setConfirmDeleteId(rec.id)}
+                        sx={{ alignSelf: "flex-start" }}
                       >
-                        {deletingId === rec.id ? "Delete…" : "Confirm"}
+                        Delete
                       </Button>
-                      <Button
-                        size="small"
-                        color="inherit"
-                        sx={{ color: "text.secondary" }}
-                        onClick={() => setConfirmDeleteId(null)}
-                      >
-                        Cancel
-                      </Button>
-                    </Box>
-                  ) : (
+                    )}
+
                     <Button
                       size="small"
-                      color="error"
-                      startIcon={<DeleteIcon />}
-                      onClick={() => setConfirmDeleteId(rec.id)}
+                      color="primary"
+                      startIcon={<DownloadIcon />}
+                      onClick={() => void handleDownload(rec.id)}
+                      disabled={downloadingId === rec.id}
                       sx={{ alignSelf: "flex-start" }}
                     >
-                      Delete
+                      {downloadingId === rec.id ? "Downloading…" : "Download"}
                     </Button>
-                  )}
+                  </Box>
                 </Box>
               </Collapse>
             </Box>

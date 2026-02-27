@@ -35,11 +35,15 @@ export default function RecordsPage() {
 
       const res = await fetch(`/api/records?${params}`);
       if (res.status === 401) {
-        setFetchError("\u0412\u0438 \u043d\u0435 \u0430\u0432\u0442\u043e\u0440\u0438\u0437\u043e\u0432\u0430\u043d\u0456.");
+        setFetchError(
+          "\u0412\u0438 \u043d\u0435 \u0430\u0432\u0442\u043e\u0440\u0438\u0437\u043e\u0432\u0430\u043d\u0456.",
+        );
         return;
       }
       if (!res.ok) {
-        setFetchError("\u041f\u043e\u043c\u0438\u043b\u043a\u0430 \u0437\u0430\u0432\u0430\u043d\u0442\u0430\u0436\u0435\u043d\u043d\u044f.");
+        setFetchError(
+          "\u041f\u043e\u043c\u0438\u043b\u043a\u0430 \u0437\u0430\u0432\u0430\u043d\u0442\u0430\u0436\u0435\u043d\u043d\u044f.",
+        );
         return;
       }
       const data = (await res.json()) as {
@@ -49,7 +53,9 @@ export default function RecordsPage() {
       setRecords(data.records);
       setPagination(data.pagination);
     } catch {
-      setFetchError("\u041f\u043e\u043c\u0438\u043b\u043a\u0430 \u0437\u0430\u0432\u0430\u043d\u0442\u0430\u0436\u0435\u043d\u043d\u044f.");
+      setFetchError(
+        "\u041f\u043e\u043c\u0438\u043b\u043a\u0430 \u0437\u0430\u0432\u0430\u043d\u0442\u0430\u0436\u0435\u043d\u043d\u044f.",
+      );
     } finally {
       setIsLoading(false);
     }
@@ -63,12 +69,20 @@ export default function RecordsPage() {
     const res = await fetch(`/api/records/${id}`, { method: "DELETE" });
     if (!res.ok) throw new Error("Failed to delete recording.");
     setRecords((prev) => prev.filter((r) => r.id !== id));
-    if (pagination) setPagination({ ...pagination, total: pagination.total - 1 });
+    if (pagination)
+      setPagination({ ...pagination, total: pagination.total - 1 });
   }
 
   async function handleGetPlaybackUrl(recordId: string): Promise<string> {
     const res = await fetch(`/api/playback/${recordId}`);
     if (!res.ok) throw new Error("Failed to get playback URL");
+    const data = (await res.json()) as { signedUrl: string };
+    return data.signedUrl;
+  }
+
+  async function handleGetDownloadUrl(recordId: string): Promise<string> {
+    const res = await fetch(`/api/download/${recordId}`);
+    if (!res.ok) throw new Error("Failed to get download URL");
     const data = (await res.json()) as { signedUrl: string };
     return data.signedUrl;
   }
@@ -97,14 +111,16 @@ export default function RecordsPage() {
 
   return (
     <div className="flex flex-col min-h-[100dvh] bg-black text-white pb-28">
-
       <div className="px-4 pt-14 pb-2">
         <h1 className="text-[34px] font-bold text-white tracking-tight leading-tight">
           \u0412\u0441\u0456 \u0437\u0430\u043f\u0438\u0441\u0438
         </h1>
         {pagination && (
           <p className="text-[#8e8e93] text-sm mt-0.5">
-            {pagination.total} {pagination.total === 1 ? "\u0437\u0430\u043f\u0438\u0441" : "\u0437\u0430\u043f\u0438\u0441\u0456\u0432"}
+            {pagination.total}{" "}
+            {pagination.total === 1
+              ? "\u0437\u0430\u043f\u0438\u0441"
+              : "\u0437\u0430\u043f\u0438\u0441\u0456\u0432"}
           </p>
         )}
       </div>
@@ -125,14 +141,16 @@ export default function RecordsPage() {
             onClick={() => void fetchRecords()}
             className="text-[#0a84ff] text-sm mt-2"
           >
-            \u0421\u043f\u0440\u043e\u0431\u0443\u0432\u0430\u0442\u0438 \u0449\u0435 \u0440\u0430\u0437
+            \u0421\u043f\u0440\u043e\u0431\u0443\u0432\u0430\u0442\u0438
+            \u0449\u0435 \u0440\u0430\u0437
           </button>
         </div>
       )}
 
       {noResults && (
         <div className="text-center py-12 text-[#8e8e93] text-sm px-4">
-          \u041d\u0435 \u0437\u043d\u0430\u0439\u0434\u0435\u043d\u043e \u0437\u0430\u043f\u0438\u0441\u0456\u0432
+          \u041d\u0435 \u0437\u043d\u0430\u0439\u0434\u0435\u043d\u043e
+          \u0437\u0430\u043f\u0438\u0441\u0456\u0432
         </div>
       )}
 
@@ -143,6 +161,7 @@ export default function RecordsPage() {
             isLoading={isLoading}
             onDelete={handleDelete}
             onGetPlaybackUrl={handleGetPlaybackUrl}
+            onGetDownloadUrl={handleGetDownloadUrl}
           />
         </div>
       )}
@@ -160,7 +179,9 @@ export default function RecordsPage() {
             {page} / {pagination.totalPages}
           </span>
           <button
-            onClick={() => setPage((p) => Math.min(pagination.totalPages, p + 1))}
+            onClick={() =>
+              setPage((p) => Math.min(pagination.totalPages, p + 1))
+            }
             disabled={page === pagination.totalPages || isLoading}
             className="text-[#0a84ff] disabled:text-[#8e8e93] disabled:opacity-40"
           >

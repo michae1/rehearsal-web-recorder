@@ -11,6 +11,8 @@ function formatTime(seconds: number): string {
 export interface AudioPlayerProps {
   /** The audio source URL (can be a signed Supabase URL or object URL). */
   src: string;
+  /** Automatically start playback when the source is loaded. */
+  autoPlay?: boolean;
   /** Optional label shown above the player. */
   label?: string;
   /** Called when a playback error occurs. */
@@ -19,7 +21,12 @@ export interface AudioPlayerProps {
 
 type PlaybackStatus = "idle" | "playing" | "paused" | "ended" | "error";
 
-export function AudioPlayer({ src, label, onError }: AudioPlayerProps) {
+export function AudioPlayer({
+  src,
+  autoPlay = false,
+  label,
+  onError,
+}: AudioPlayerProps) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [status, setStatus] = useState<PlaybackStatus>("idle");
   const [currentTime, setCurrentTime] = useState(0);
@@ -111,10 +118,13 @@ export function AudioPlayer({ src, label, onError }: AudioPlayerProps) {
         ref={audioRef}
         src={src}
         preload="metadata"
+        autoPlay={autoPlay}
         onLoadedMetadata={handleLoadedMetadata}
         onTimeUpdate={handleTimeUpdate}
         onEnded={handleEnded}
         onError={handleAudioError}
+        onPlay={() => setStatus("playing")}
+        onPause={() => setStatus((prev) => (prev === "idle" ? prev : "paused"))}
         // Keep audio off-screen; controls are custom
       />
 

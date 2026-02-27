@@ -48,6 +48,7 @@
 - [x] 6.1 Create API route: GET /api/playback/[recordId] (generate signed URL for playback)
 - [x] 6.2 Implement signed URL generation with 1-hour expiration
 - [x] 6.3 Add error handling for missing or expired files in storage
+- [ ] 6.4 Create API route: GET /api/download/[recordId] (returns signed URL used for file download)
 
 ## 7. Web Audio API - Recording Feature
 
@@ -75,9 +76,10 @@
 - [x] 9.3 Create SearchBox component (filter recordings by filename)
 - [x] 9.4 Create DateRangeFilter component (filter by date range)
 - [x] 9.5 Create DeleteButton component with confirmation dialog
-- [x] 9.6 Implement pagination controls for large record lists
-- [ ] 9.7 Add sorting options (by date, by filename, by duration)
-- [x] 9.8 Implement loading states while fetching records
+- [ ] 9.6 Add download button and handler for each record
+- [x] 9.7 Implement pagination controls for large record lists
+- [ ] 9.8 Add sorting options (by date, by filename, by duration)
+- [x] 9.9 Implement loading states while fetching records
 
 ## 10. Audio Playback UI
 
