@@ -32,7 +32,7 @@ export default function LoginPage() {
     });
 
     if (error) {
-      setError("Невірний email або пароль");
+      setError("Invalid email or password");
       setLoading(false);
       return;
     }

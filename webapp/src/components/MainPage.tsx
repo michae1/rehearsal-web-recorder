@@ -215,7 +215,7 @@ export function MainPage() {
       cancel();
       await fetchRecords(1);
     } catch (e) {
-      setSaveError(e instanceof Error ? e.message : "Помилка збереження");
+      setSaveError(e instanceof Error ? e.message : "Save error");
       startCountdown();
     } finally {
       setSaving(false);
@@ -292,16 +292,19 @@ export function MainPage() {
       >
         <Box>
           <Typography variant="h4" fontWeight={700} letterSpacing={-0.5}>
-            Записи
+            Records
           </Typography>
           {pagination && !loadingRecords && (
             <Typography variant="body2" color="text.secondary">
-              {pagination.total} {pagination.total === 1 ? "запис" : "записів"}
+              {pagination.total} {pagination.total === 1 ? "record" : "records"}
             </Typography>
           )}
         </Box>
         <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
           <GraphicEqIcon fontSize="small" color="action" />
+          <Typography variant="caption" sx={{ userSelect: "none" }}>
+            Auto
+          </Typography>
           <Switch
             checked={autoRecordEnabled}
             onChange={handleAutoRecordToggle}
@@ -422,7 +425,7 @@ export function MainPage() {
                   sx={{ color: "text.secondary" }}
                   onClick={handleDiscard}
                 >
-                  Скасувати
+                  Cancel
                 </Button>
                 <Button
                   size="small"
@@ -432,7 +435,7 @@ export function MainPage() {
                   disabled={saving}
                   sx={{ borderRadius: 99 }}
                 >
-                  {saving ? "…" : "Зберегти"}
+                  {saving ? "…" : "Save"}
                 </Button>
               </Box>
             )}
@@ -444,7 +447,7 @@ export function MainPage() {
               color="text.secondary"
               sx={{ mt: 0.5, display: "block" }}
             >
-              Авто-видалення через {countdown}с
+              Auto-delete in {countdown}s
             </Typography>
           )}
           {saveError && (
@@ -591,7 +594,7 @@ export function MainPage() {
                         sx={{ color: "text.secondary" }}
                         onClick={() => setConfirmDeleteId(null)}
                       >
-                        Скасувати
+                        Cancel
                       </Button>
                     </Box>
                   ) : (
@@ -602,7 +605,7 @@ export function MainPage() {
                       onClick={() => setConfirmDeleteId(rec.id)}
                       sx={{ alignSelf: "flex-start" }}
                     >
-                      Видалити
+                      Delete
                     </Button>
                   )}
                 </Box>
@@ -677,7 +680,7 @@ export function MainPage() {
             disabled={
               isRequesting || saving || (autoRecordEnabled && !isRecording)
             }
-            aria-label={isRecording ? "Зупинити запис" : "Почати запис"}
+            aria-label={isRecording ? "Stop recording" : "Start recording"}
             sx={{
               border: "3px solid #3a3a3c",
               bgcolor: isRecording ? "primary.main" : "primary.main",
@@ -714,7 +717,7 @@ export function MainPage() {
               onClick={handleDiscard}
               sx={{ minWidth: 90 }}
             >
-              Скасувати
+              Cancel
             </Button>
             <Box
               sx={{
