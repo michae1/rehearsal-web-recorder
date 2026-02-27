@@ -28,6 +28,8 @@ export interface RecorderActions {
   start: () => Promise<void>;
   stop: () => void;
   cancel: () => void;
+  startRef: React.MutableRefObject<() => Promise<void>>;
+  stopRef: React.MutableRefObject<() => void>;
 }
 
 const MIN_DURATION_MS = 1_000;
@@ -83,6 +85,8 @@ export function useRecorder(): RecorderState & RecorderActions {
   }
 
   const start = useCallback(async () => {
+    if (status === "recording") return;
+
     revokeAudioUrl();
     setAudioBlob(null);
     setError(null);
@@ -194,6 +198,12 @@ export function useRecorder(): RecorderState & RecorderActions {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status]);
 
+  // Keep refs current
+  useEffect(() => {
+    startRef.current = start;
+    stopRef.current = stop;
+  }, [start, stop]);
+
   const cancel = useCallback(() => {
     cleanup();
     revokeAudioUrl();
@@ -203,6 +213,9 @@ export function useRecorder(): RecorderState & RecorderActions {
     setStatus("idle");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const startRef = useRef(start);
+  const stopRef = useRef(stop);
 
   const durationLabel = formatDuration(durationMs);
 
@@ -216,6 +229,8 @@ export function useRecorder(): RecorderState & RecorderActions {
     start,
     stop,
     cancel,
+    startRef,
+    stopRef,
   };
 }
 

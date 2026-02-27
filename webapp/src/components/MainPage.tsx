@@ -14,6 +14,8 @@ import {
   ListItemAvatar,
   ListItemButton,
   ListItemText,
+  Slider,
+  Switch,
   Typography,
 } from "@mui/material";
 import FiberManualRecordIcon from "@mui/icons-material/FiberManualRecord";
@@ -21,9 +23,11 @@ import StopIcon from "@mui/icons-material/Stop";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import DeleteIcon from "@mui/icons-material/Delete";
 import LogoutIcon from "@mui/icons-material/Logout";
+import GraphicEqIcon from "@mui/icons-material/GraphicEq";
 import { useRouter } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase-browser";
 import { useRecorder } from "@/hooks/useRecorder";
+import { useSoundActivation } from "@/hooks/useSoundActivation";
 import { formatDate, formatDuration } from "@/lib/utils/date";
 
 // ── types ────────────────────────────────────────────────────────────────────
@@ -53,13 +57,53 @@ const BAR_HEIGHTS = [
 export function MainPage() {
   const router = useRouter();
   const recorder = useRecorder();
-  const { status, durationLabel, durationMs, audioBlob, cancel } = recorder;
+  const {
+    status,
+    durationLabel,
+    durationMs,
+    audioBlob,
+    cancel,
+    startRef,
+    stopRef,
+  } = recorder;
+
+  // During SSR we always render as disabled/threshold 0.03 to avoid
+  // hydration mismatches. The real values are read once on the client.
+  const [autoRecordEnabled, setAutoRecordEnabled] = useState(false);
+  const [autoRecordThreshold, setAutoRecordThreshold] = useState(0.03);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const enabled = localStorage.getItem("autoRecordEnabled") === "true";
+    setAutoRecordEnabled(enabled);
+    const stored = localStorage.getItem("autoRecordThreshold");
+    if (stored) setAutoRecordThreshold(parseFloat(stored));
+  }, []);
+
+  const soundActivation = useSoundActivation({
+    enabled: autoRecordEnabled,
+    threshold: autoRecordThreshold,
+    startRef,
+    stopRef,
+  });
+  const { level } = soundActivation;
 
   async function handleLogout() {
     const supabase = createSupabaseBrowserClient();
     await supabase.auth.signOut();
     router.push("/login");
     router.refresh();
+  }
+
+  function handleAutoRecordToggle() {
+    const newValue = !autoRecordEnabled;
+    setAutoRecordEnabled(newValue);
+    localStorage.setItem("autoRecordEnabled", newValue.toString());
+  }
+
+  function handleThresholdChange(value: number) {
+    setAutoRecordThreshold(value);
+    localStorage.setItem("autoRecordThreshold", value.toString());
   }
 
   const [records, setRecords] = useState<AudioRecord[]>([]);
@@ -128,13 +172,17 @@ export function MainPage() {
   }, [stopCountdown, cancel]);
 
   useEffect(() => {
-    if (status === "stopped") startCountdown();
-    else {
+    if (status === "stopped") {
+      startCountdown();
+      if (autoRecordEnabled) {
+        handleSave();
+      }
+    } else {
       stopCountdown();
       setCountdown(15);
     }
     if (status === "idle") setSaveError(null);
-  }, [status, startCountdown, stopCountdown]);
+  }, [status, startCountdown, stopCountdown, autoRecordEnabled]);
 
   useEffect(() => () => stopCountdown(), [stopCountdown]);
 
@@ -252,14 +300,57 @@ export function MainPage() {
             </Typography>
           )}
         </Box>
-        <IconButton
-          onClick={handleLogout}
-          size="small"
-          sx={{ color: "text.secondary", mt: 0.5 }}
-        >
-          <LogoutIcon fontSize="small" />
-        </IconButton>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+          <GraphicEqIcon fontSize="small" color="action" />
+          <Switch
+            checked={autoRecordEnabled}
+            onChange={handleAutoRecordToggle}
+            size="small"
+            color="primary"
+          />
+          {autoRecordEnabled && (
+            <Slider
+              value={autoRecordThreshold}
+              onChange={(_, value) => handleThresholdChange(value as number)}
+              min={0.01}
+              max={0.1}
+              step={0.01}
+              sx={{ width: 80, mx: 1 }}
+              size="small"
+            />
+          )}
+          <IconButton
+            onClick={handleLogout}
+            size="small"
+            sx={{ color: "text.secondary", mt: 0.5 }}
+          >
+            <LogoutIcon fontSize="small" />
+          </IconButton>
+        </Box>
       </Box>
+
+      {/* ── Auto-record level indicator ── */}
+      {autoRecordEnabled && !isRecording && !isStopped && (
+        <Box
+          sx={{
+            mx: 1.5,
+            mb: 1,
+            height: 4,
+            bgcolor: "action.disabled",
+            borderRadius: 2,
+            overflow: "hidden",
+          }}
+        >
+          <Box
+            sx={{
+              height: "100%",
+              width: `${level * 100}%`,
+              bgcolor: "primary.main",
+              transition: "width 0.1s ease",
+            }}
+          />
+        </Box>
+      )}
 
       {/* ── Recording banner ── */}
       <Collapse in={isRecording || isStopped} unmountOnExit>
@@ -583,7 +674,9 @@ export function MainPage() {
                   ? undefined
                   : recorder.start
             }
-            disabled={isRequesting || saving}
+            disabled={
+              isRequesting || saving || (autoRecordEnabled && !isRecording)
+            }
             aria-label={isRecording ? "Зупинити запис" : "Почати запис"}
             sx={{
               border: "3px solid #3a3a3c",
