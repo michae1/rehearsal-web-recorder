@@ -9,8 +9,8 @@ import {
   Collapse,
   Divider,
   Fab,
+  IconButton,
   List,
-  ListItem,
   ListItemAvatar,
   ListItemButton,
   ListItemText,
@@ -20,6 +20,9 @@ import FiberManualRecordIcon from "@mui/icons-material/FiberManualRecord";
 import StopIcon from "@mui/icons-material/Stop";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import DeleteIcon from "@mui/icons-material/Delete";
+import LogoutIcon from "@mui/icons-material/Logout";
+import { useRouter } from "next/navigation";
+import { createSupabaseBrowserClient } from "@/lib/supabase-browser";
 import { useRecorder } from "@/hooks/useRecorder";
 import { formatDate, formatDuration } from "@/lib/utils/date";
 
@@ -40,16 +43,24 @@ interface Pagination {
 }
 
 const BAR_HEIGHTS = [
-  0.3, 0.7, 0.45, 0.9, 0.35, 0.8, 0.55, 1.0, 0.4, 0.65,
-  0.25, 0.85, 0.5, 0.75, 0.3, 0.95, 0.45, 0.6, 0.8, 0.35,
-  0.7, 0.5, 0.9, 0.3, 0.65, 0.85, 0.4, 0.55, 0.75, 0.25,
+  0.3, 0.7, 0.45, 0.9, 0.35, 0.8, 0.55, 1.0, 0.4, 0.65, 0.25, 0.85, 0.5, 0.75,
+  0.3, 0.95, 0.45, 0.6, 0.8, 0.35, 0.7, 0.5, 0.9, 0.3, 0.65, 0.85, 0.4, 0.55,
+  0.75, 0.25,
 ];
 
 // ── component ────────────────────────────────────────────────────────────────
 
 export function MainPage() {
+  const router = useRouter();
   const recorder = useRecorder();
   const { status, durationLabel, durationMs, audioBlob, cancel } = recorder;
+
+  async function handleLogout() {
+    const supabase = createSupabaseBrowserClient();
+    await supabase.auth.signOut();
+    router.push("/login");
+    router.refresh();
+  }
 
   const [records, setRecords] = useState<AudioRecord[]>([]);
   const [pagination, setPagination] = useState<Pagination | null>(null);
@@ -58,7 +69,9 @@ export function MainPage() {
 
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [expandedUrl, setExpandedUrl] = useState<string | null>(null);
-  const [loadingPlaybackId, setLoadingPlaybackId] = useState<string | null>(null);
+  const [loadingPlaybackId, setLoadingPlaybackId] = useState<string | null>(
+    null,
+  );
 
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -75,7 +88,10 @@ export function MainPage() {
     try {
       const res = await fetch(`/api/records?page=${p}`);
       if (!res.ok) return;
-      const data = await res.json() as { records: AudioRecord[]; pagination: Pagination };
+      const data = (await res.json()) as {
+        records: AudioRecord[];
+        pagination: Pagination;
+      };
       setRecords(data.records);
       setPagination(data.pagination);
       setPage(p);
@@ -84,19 +100,28 @@ export function MainPage() {
     }
   }, []);
 
-  useEffect(() => { void fetchRecords(1); }, [fetchRecords]);
+  useEffect(() => {
+    void fetchRecords(1);
+  }, [fetchRecords]);
 
   // ── countdown ─────────────────────────────────────────────────────────────
   const stopCountdown = useCallback(() => {
-    if (countdownRef.current) { clearInterval(countdownRef.current); countdownRef.current = null; }
+    if (countdownRef.current) {
+      clearInterval(countdownRef.current);
+      countdownRef.current = null;
+    }
   }, []);
 
   const startCountdown = useCallback(() => {
     stopCountdown();
     setCountdown(15);
     countdownRef.current = setInterval(() => {
-      setCountdown(prev => {
-        if (prev <= 1) { stopCountdown(); cancel(); return 15; }
+      setCountdown((prev) => {
+        if (prev <= 1) {
+          stopCountdown();
+          cancel();
+          return 15;
+        }
         return prev - 1;
       });
     }, 1000);
@@ -104,7 +129,10 @@ export function MainPage() {
 
   useEffect(() => {
     if (status === "stopped") startCountdown();
-    else { stopCountdown(); setCountdown(15); }
+    else {
+      stopCountdown();
+      setCountdown(15);
+    }
     if (status === "idle") setSaveError(null);
   }, [status, startCountdown, stopCountdown]);
 
@@ -122,11 +150,18 @@ export function MainPage() {
       fd.append("filename", `recording-${Date.now()}.wav`);
       const upRes = await fetch("/api/upload", { method: "POST", body: fd });
       if (!upRes.ok) throw new Error("Upload failed");
-      const upData = await upRes.json() as { storagePath: string; filename: string };
+      const upData = (await upRes.json()) as {
+        storagePath: string;
+        filename: string;
+      };
       const recRes = await fetch("/api/records", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ filename: upData.filename, duration: durationMs, storagePath: upData.storagePath }),
+        body: JSON.stringify({
+          filename: upData.filename,
+          duration: durationMs,
+          storagePath: upData.storagePath,
+        }),
       });
       if (!recRes.ok) throw new Error("Save failed");
       cancel();
@@ -147,14 +182,19 @@ export function MainPage() {
 
   // ── playback ──────────────────────────────────────────────────────────────
   async function handleRowTap(rec: AudioRecord) {
-    if (expandedId === rec.id) { setExpandedId(null); setExpandedUrl(null); setConfirmDeleteId(null); return; }
+    if (expandedId === rec.id) {
+      setExpandedId(null);
+      setExpandedUrl(null);
+      setConfirmDeleteId(null);
+      return;
+    }
     setExpandedUrl(null);
     setExpandedId(rec.id);
     setLoadingPlaybackId(rec.id);
     try {
       const res = await fetch(`/api/playback/${rec.id}`);
       if (!res.ok) throw new Error();
-      const data = await res.json() as { signedUrl: string };
+      const data = (await res.json()) as { signedUrl: string };
       setExpandedUrl(data.signedUrl);
     } catch {
       setExpandedId(null);
@@ -169,7 +209,7 @@ export function MainPage() {
     try {
       const res = await fetch(`/api/records/${id}`, { method: "DELETE" });
       if (!res.ok) throw new Error();
-      setRecords(prev => prev.filter(r => r.id !== id));
+      setRecords((prev) => prev.filter((r) => r.id !== id));
       setExpandedId(null);
       setConfirmDeleteId(null);
     } finally {
@@ -182,33 +222,83 @@ export function MainPage() {
   const isRequesting = status === "requesting-permission";
 
   return (
-    <Box sx={{ display: "flex", flexDirection: "column", minHeight: "100dvh", bgcolor: "background.default", pb: 16 }}>
-
+    <Box
+      sx={{
+        display: "flex",
+        flexDirection: "column",
+        minHeight: "100dvh",
+        bgcolor: "background.default",
+        pb: 16,
+      }}
+    >
       {/* ── Header ── */}
-      <Box sx={{ px: 2, pt: 7, pb: 1 }}>
-        <Typography variant="h4" fontWeight={700} letterSpacing={-0.5}>
-          Записи
-        </Typography>
-        {pagination && !loadingRecords && (
-          <Typography variant="body2" color="text.secondary">
-            {pagination.total} {pagination.total === 1 ? "запис" : "записів"}
+      <Box
+        sx={{
+          px: 2,
+          pt: 7,
+          pb: 1,
+          display: "flex",
+          alignItems: "flex-start",
+          justifyContent: "space-between",
+        }}
+      >
+        <Box>
+          <Typography variant="h4" fontWeight={700} letterSpacing={-0.5}>
+            Записи
           </Typography>
-        )}
+          {pagination && !loadingRecords && (
+            <Typography variant="body2" color="text.secondary">
+              {pagination.total} {pagination.total === 1 ? "запис" : "записів"}
+            </Typography>
+          )}
+        </Box>
+        <IconButton
+          onClick={handleLogout}
+          size="small"
+          sx={{ color: "text.secondary", mt: 0.5 }}
+        >
+          <LogoutIcon fontSize="small" />
+        </IconButton>
       </Box>
 
       {/* ── Recording banner ── */}
       <Collapse in={isRecording || isStopped} unmountOnExit>
-        <Box sx={{ mx: 1.5, mb: 1, p: 2, bgcolor: "background.paper", borderRadius: 3, border: "1px solid", borderColor: "divider" }}>
+        <Box
+          sx={{
+            mx: 1.5,
+            mb: 1,
+            p: 2,
+            bgcolor: "background.paper",
+            borderRadius: 3,
+            border: "1px solid",
+            borderColor: "divider",
+          }}
+        >
           <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-
             {/* Timer */}
-            <Typography sx={{ fontFamily: "monospace", fontSize: 24, fontWeight: 300, minWidth: 72 }}>
+            <Typography
+              sx={{
+                fontFamily: "monospace",
+                fontSize: 24,
+                fontWeight: 300,
+                minWidth: 72,
+              }}
+            >
               {durationLabel}
             </Typography>
 
             {/* Waveform */}
             {isRecording && (
-              <Box sx={{ display: "flex", alignItems: "center", gap: "2px", height: 28, flex: 1 }} aria-hidden>
+              <Box
+                sx={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "2px",
+                  height: 28,
+                  flex: 1,
+                }}
+                aria-hidden
+              >
                 {BAR_HEIGHTS.map((h, i) => (
                   <Box
                     key={i}
@@ -227,8 +317,20 @@ export function MainPage() {
 
             {/* Stopped actions */}
             {isStopped && (
-              <Box sx={{ flex: 1, display: "flex", justifyContent: "flex-end", gap: 1 }}>
-                <Button size="small" color="inherit" sx={{ color: "text.secondary" }} onClick={handleDiscard}>
+              <Box
+                sx={{
+                  flex: 1,
+                  display: "flex",
+                  justifyContent: "flex-end",
+                  gap: 1,
+                }}
+              >
+                <Button
+                  size="small"
+                  color="inherit"
+                  sx={{ color: "text.secondary" }}
+                  onClick={handleDiscard}
+                >
                   Скасувати
                 </Button>
                 <Button
@@ -246,12 +348,20 @@ export function MainPage() {
           </Box>
 
           {isStopped && !saving && (
-            <Typography variant="caption" color="text.secondary" sx={{ mt: 0.5, display: "block" }}>
+            <Typography
+              variant="caption"
+              color="text.secondary"
+              sx={{ mt: 0.5, display: "block" }}
+            >
               Авто-видалення через {countdown}с
             </Typography>
           )}
           {saveError && (
-            <Typography variant="caption" color="error" sx={{ mt: 0.5, display: "block" }}>
+            <Typography
+              variant="caption"
+              color="error"
+              sx={{ mt: 0.5, display: "block" }}
+            >
               {saveError}
             </Typography>
           )}
@@ -262,14 +372,28 @@ export function MainPage() {
       <Box sx={{ flex: 1, borderTop: "1px solid", borderColor: "divider" }}>
         {loadingRecords && records.length === 0 && (
           <Box sx={{ display: "flex", justifyContent: "center", py: 8 }}>
-            <CircularProgress size={28} color="inherit" sx={{ color: "text.secondary" }} />
+            <CircularProgress
+              size={28}
+              color="inherit"
+              sx={{ color: "text.secondary" }}
+            />
           </Box>
         )}
 
         {!loadingRecords && records.length === 0 && (
-          <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center", py: 12, gap: 1 }}>
+          <Box
+            sx={{
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              py: 12,
+              gap: 1,
+            }}
+          >
             <Typography fontWeight={600}>Немає записів</Typography>
-            <Typography variant="body2" color="text.secondary">Натисніть кнопку нижче, щоб записати</Typography>
+            <Typography variant="body2" color="text.secondary">
+              Натисніть кнопку нижче, щоб записати
+            </Typography>
           </Box>
         )}
 
@@ -278,15 +402,36 @@ export function MainPage() {
             <Box key={rec.id}>
               {idx > 0 && <Divider />}
 
-              <ListItemButton onClick={() => void handleRowTap(rec)} sx={{ py: 1.5 }}>
+              <ListItemButton
+                onClick={() => void handleRowTap(rec)}
+                sx={{ py: 1.5 }}
+              >
                 <ListItemAvatar>
-                  <Avatar sx={{ bgcolor: "background.paper", border: "1px solid", borderColor: "divider", width: 36, height: 36 }}>
+                  <Avatar
+                    sx={{
+                      bgcolor: "background.paper",
+                      border: "1px solid",
+                      borderColor: "divider",
+                      width: 36,
+                      height: 36,
+                    }}
+                  >
                     {loadingPlaybackId === rec.id ? (
-                      <CircularProgress size={16} color="inherit" sx={{ color: "text.secondary" }} />
+                      <CircularProgress
+                        size={16}
+                        color="inherit"
+                        sx={{ color: "text.secondary" }}
+                      />
                     ) : expandedId === rec.id ? (
-                      <StopIcon fontSize="small" sx={{ color: "secondary.main" }} />
+                      <StopIcon
+                        fontSize="small"
+                        sx={{ color: "secondary.main" }}
+                      />
                     ) : (
-                      <PlayArrowIcon fontSize="small" sx={{ color: "secondary.main" }} />
+                      <PlayArrowIcon
+                        fontSize="small"
+                        sx={{ color: "secondary.main" }}
+                      />
                     )}
                   </Avatar>
                 </ListItemAvatar>
@@ -298,20 +443,42 @@ export function MainPage() {
                   }
                   secondary={formatDate(rec.createdAt)}
                 />
-                <Typography variant="caption" color="text.secondary" sx={{ fontVariantNumeric: "tabular-nums" }}>
+                <Typography
+                  variant="caption"
+                  color="text.secondary"
+                  sx={{ fontVariantNumeric: "tabular-nums" }}
+                >
                   {formatDuration(rec.duration)}
                 </Typography>
               </ListItemButton>
 
               {/* Expanded row */}
               <Collapse in={expandedId === rec.id} unmountOnExit>
-                <Box sx={{ px: 2, pb: 2, display: "flex", flexDirection: "column", gap: 1.5 }}>
+                <Box
+                  sx={{
+                    px: 2,
+                    pb: 2,
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 1.5,
+                  }}
+                >
                   {expandedUrl ? (
-                    // eslint-disable-next-line jsx-a11y/media-has-caption
-                    <Box component="audio" src={expandedUrl} controls sx={{ width: "100%" }} />
+                    <Box
+                      component="audio"
+                      src={expandedUrl}
+                      controls
+                      sx={{ width: "100%" }}
+                    />
                   ) : loadingPlaybackId === rec.id ? (
-                    <Box sx={{ height: 40, display: "flex", alignItems: "center" }}>
-                      <CircularProgress size={20} color="inherit" sx={{ color: "text.secondary" }} />
+                    <Box
+                      sx={{ height: 40, display: "flex", alignItems: "center" }}
+                    >
+                      <CircularProgress
+                        size={20}
+                        color="inherit"
+                        sx={{ color: "text.secondary" }}
+                      />
                     </Box>
                   ) : null}
 
@@ -327,7 +494,12 @@ export function MainPage() {
                       >
                         {deletingId === rec.id ? "Видалення…" : "Підтвердити"}
                       </Button>
-                      <Button size="small" color="inherit" sx={{ color: "text.secondary" }} onClick={() => setConfirmDeleteId(null)}>
+                      <Button
+                        size="small"
+                        color="inherit"
+                        sx={{ color: "text.secondary" }}
+                        onClick={() => setConfirmDeleteId(null)}
+                      >
                         Скасувати
                       </Button>
                     </Box>
@@ -350,7 +522,17 @@ export function MainPage() {
 
         {/* Pagination */}
         {pagination && pagination.totalPages > 1 && (
-          <Box sx={{ display: "flex", justifyContent: "center", alignItems: "center", gap: 3, py: 2, borderTop: "1px solid", borderColor: "divider" }}>
+          <Box
+            sx={{
+              display: "flex",
+              justifyContent: "center",
+              alignItems: "center",
+              gap: 3,
+              py: 2,
+              borderTop: "1px solid",
+              borderColor: "divider",
+            }}
+          >
             <Button
               size="small"
               color="secondary"
@@ -359,7 +541,9 @@ export function MainPage() {
             >
               ← Назад
             </Button>
-            <Typography variant="body2" color="text.secondary">{page} / {pagination.totalPages}</Typography>
+            <Typography variant="body2" color="text.secondary">
+              {page} / {pagination.totalPages}
+            </Typography>
             <Button
               size="small"
               color="secondary"
@@ -373,19 +557,32 @@ export function MainPage() {
       </Box>
 
       {/* ── FAB bar ── */}
-      <Box sx={{
-        position: "fixed", bottom: 0, left: 0, right: 0,
-        display: "flex", justifyContent: "center",
-        pt: 1.5, pb: 5,
-        bgcolor: "rgba(0,0,0,0.85)",
-        backdropFilter: "blur(8px)",
-        borderTop: "1px solid",
-        borderColor: "divider",
-      }}>
+      <Box
+        sx={{
+          position: "fixed",
+          bottom: 0,
+          left: 0,
+          right: 0,
+          display: "flex",
+          justifyContent: "center",
+          pt: 1.5,
+          pb: 5,
+          bgcolor: "rgba(0,0,0,0.85)",
+          backdropFilter: "blur(8px)",
+          borderTop: "1px solid",
+          borderColor: "divider",
+        }}
+      >
         {!isStopped ? (
           <Fab
             color="primary"
-            onClick={isRecording ? recorder.stop : isRequesting ? undefined : recorder.start}
+            onClick={
+              isRecording
+                ? recorder.stop
+                : isRequesting
+                  ? undefined
+                  : recorder.start
+            }
             disabled={isRequesting || saving}
             aria-label={isRecording ? "Зупинити запис" : "Почати запис"}
             sx={{
@@ -399,16 +596,53 @@ export function MainPage() {
             {isRecording ? (
               <StopIcon sx={{ fontSize: 32, color: "#fff" }} />
             ) : (
-              <FiberManualRecordIcon sx={{ fontSize: 40, color: "#fff", ...(isRequesting && { opacity: 0.6 }) }} />
+              <FiberManualRecordIcon
+                sx={{
+                  fontSize: 40,
+                  color: "#fff",
+                  ...(isRequesting && { opacity: 0.6 }),
+                }}
+              />
             )}
           </Fab>
         ) : (
-          <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", maxWidth: 320, px: 2 }}>
-            <Button color="secondary" onClick={handleDiscard} sx={{ minWidth: 90 }}>
+          <Box
+            sx={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              width: "100%",
+              maxWidth: 320,
+              px: 2,
+            }}
+          >
+            <Button
+              color="secondary"
+              onClick={handleDiscard}
+              sx={{ minWidth: 90 }}
+            >
               Скасувати
             </Button>
-            <Box sx={{ width: 72, height: 72, borderRadius: "50%", border: "3px solid #3a3a3c", display: "flex", alignItems: "center", justifyContent: "center" }}>
-              <Box sx={{ width: 22, height: 22, bgcolor: "primary.main", opacity: 0.5, borderRadius: 1 }} />
+            <Box
+              sx={{
+                width: 72,
+                height: 72,
+                borderRadius: "50%",
+                border: "3px solid #3a3a3c",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <Box
+                sx={{
+                  width: 22,
+                  height: 22,
+                  bgcolor: "primary.main",
+                  opacity: 0.5,
+                  borderRadius: 1,
+                }}
+              />
             </Box>
             <Button
               color="secondary"
