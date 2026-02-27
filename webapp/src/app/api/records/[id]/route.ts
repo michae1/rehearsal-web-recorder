@@ -3,8 +3,6 @@ import { prisma } from "@/lib/prisma";
 import { err } from "@/lib/api-helpers";
 import { getAuthenticatedUser } from "@/lib/auth";
 import { createSupabaseAdminClient } from "@/lib/supabase";
-import { isDevStoragePath, devDeleteFile } from "@/lib/dev-storage";
-
 const STORAGE_BUCKET = "recordings";
 
 export async function DELETE(
@@ -20,14 +18,6 @@ export async function DELETE(
   const record = await prisma.audioRecord.findUnique({ where: { id } });
   if (!record) return err.notFound("Recording not found");
   if (record.userId !== user.id) return err.notFound("Recording not found");
-
-  // ── DEV MODE: local filesystem storage ──────────────────────────────────
-  if (isDevStoragePath(record.storagePath)) {
-    await devDeleteFile(record.storagePath);
-    await prisma.audioRecord.delete({ where: { id } });
-    return new NextResponse(null, { status: 204 });
-  }
-  // ────────────────────────────────────────────────────────────────────────
 
   // Remove file from Supabase Storage
   const supabase = createSupabaseAdminClient();

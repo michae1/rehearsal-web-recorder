@@ -3,8 +3,6 @@ import { prisma } from "@/lib/prisma";
 import { err } from "@/lib/api-helpers";
 import { getAuthenticatedUser } from "@/lib/auth";
 import { createSupabaseAdminClient } from "@/lib/supabase";
-import { isDevStoragePath, devStoragePathToUrl } from "@/lib/dev-storage";
-
 const STORAGE_BUCKET = "recordings";
 /** Signed URLs expire after 1 hour (3600 seconds). */
 const SIGNED_URL_TTL = 3600;
@@ -24,17 +22,6 @@ export async function GET(
   });
   if (!record) return err.notFound("Recording not found");
   if (record.userId !== user.id) return err.notFound("Recording not found");
-
-  // ── DEV MODE: local filesystem storage ──────────────────────────────────
-  if (isDevStoragePath(record.storagePath)) {
-    const signedUrl = devStoragePathToUrl(record.storagePath);
-    return NextResponse.json({
-      signedUrl,
-      expiresIn: SIGNED_URL_TTL,
-      recordId,
-    });
-  }
-  // ────────────────────────────────────────────────────────────────────────
 
   // Strip the bucket prefix if present in storagePath
   const objectPath = record.storagePath.startsWith(`${STORAGE_BUCKET}/`)

@@ -7,10 +7,7 @@ import {
   isValidFileSize,
   generateStoragePath,
 } from "@/lib/utils/validation";
-import { devUploadFile, devStoragePathToUrl } from "@/lib/dev-storage";
-
 const STORAGE_BUCKET = "recordings";
-const IS_DEV = process.env.NODE_ENV === "development";
 
 export async function POST(req: NextRequest) {
   const user = await getAuthenticatedUser(req);
@@ -46,18 +43,6 @@ export async function POST(req: NextRequest) {
   // Derive filename from the form field or use a generated name
   const originalName =
     (formData.get("filename") as string | null) ?? "recording.wav";
-
-  // ── DEV MODE: local filesystem storage ──────────────────────────────────
-  if (IS_DEV) {
-    const filename = `${Date.now()}.wav`;
-    const storagePath = await devUploadFile(filename, Buffer.from(arrayBuffer));
-    const signedUrl = devStoragePathToUrl(storagePath); // /recordings/xxx.wav
-    return NextResponse.json(
-      { storagePath, filename: originalName, signedUrl },
-      { status: 201 },
-    );
-  }
-  // ────────────────────────────────────────────────────────────────────────
 
   const storagePath = generateStoragePath("wav");
 
