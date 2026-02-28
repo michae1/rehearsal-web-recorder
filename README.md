@@ -127,3 +127,15 @@ npm run test:coverage
 ```
 
 Integration tests mock Supabase and the database using MSW and custom mock modules. Unit tests cover the WAV utility, validation logic, and sound activation state machine.
+
+---
+
+## CI/CD
+
+**Pull Requests:**
+- GitHub Actions runs lint and tests on every PR to `main`
+- Vercel automatically creates preview deployments for each PR
+
+**Production:**
+- Merging to `main` triggers automatic deployment to Vercel production
+- Environment variables configured in Vercel dashboard
