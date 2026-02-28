@@ -116,17 +116,17 @@ All routes require an authenticated Supabase session. Unauthenticated requests r
 ```bash
 cd webapp
 
-# Unit tests (Vitest)
-npm run test:unit
-
-# Integration tests (Jest + MSW)
+# Run all tests (unit + integration)
 npm test
+
+# Watch mode
+npm run test:watch
 
 # Coverage report
 npm run test:coverage
 ```
 
-Integration tests mock Supabase and the database using MSW and custom mock modules. Unit tests cover the WAV utility, validation logic, and sound activation state machine.
+All tests use Jest with MSW to mock Supabase. Unit tests cover hooks, utilities, and validation logic. Integration tests verify API routes.
 
 ---
 
