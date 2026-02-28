@@ -2,3 +2,6 @@
 webapp/node_modules
 webapp/public/recordings
 .playwright-mcp
+.DS_Store
+.idea
+.vscode
